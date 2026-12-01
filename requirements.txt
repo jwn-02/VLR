@@ -1,0 +1,8 @@
+# Install with: python -m pip install -r requirements.txt
+# Use a CUDA-enabled torch build compatible with your GPU environment.
+torch
+torchvision
+transformers==4.57.3
+datasets
+accelerate
+Pillow
