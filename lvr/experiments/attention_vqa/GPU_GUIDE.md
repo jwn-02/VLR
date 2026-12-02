@@ -2,7 +2,10 @@
 
 This guide is for commands to execute **on the GPU server**. Development tests
 use offline CPU random models; LVR-7B and GPU/4-bit inference have not been run.
-No benchmark, path metric, or random latent ablation is included.
+For OCRBench/MMVP evaluation, resume/retry, and experiment comparison, see the
+[benchmark guide](BENCHMARK_GUIDE.md). LV/TL interventions select the actual query
+phase, key positions, layers, and heads. LV-weighted TL bias and its Path Score proxy are documented in the
+[Phase 5.5 guide](PATH_INTERVENTION.md). Random latent ablation is not implemented.
 
 ## 1. Isolated Python 3.11 environment
 

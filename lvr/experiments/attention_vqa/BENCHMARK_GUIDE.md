@@ -214,3 +214,6 @@ paths, prompt/token alignment, checkpoint compatibility, Latent entry, intervent
 coverage, stopping status, and memory; then resume that run before scaling up.
 Validate semantic MMVP grading separately. Benchmark accuracy of LVR-7B, actual
 dataset image preprocessing, GPU numerical behavior, and 4-bit remain unverified.
+
+See [Phase 5.5: LV-weighted TL intervention](PATH_INTERVENTION.md) for adaptive
+weighting, random permutation controls, presets, and Path Score output.

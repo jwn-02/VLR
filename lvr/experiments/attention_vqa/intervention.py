@@ -5,7 +5,7 @@ from torch.nn import functional as F
 
 
 def eager_with_intervention(original, module, query, key, value, attention_mask,
-                            scaling, config, context, dropout=0.0, on_applied=None, **kwargs):
+                            scaling, config, context, dropout=0.0, on_applied=None, tl_weights=None, **kwargs):
     layer = module.layer_idx
     selected = config.target_layers is None or layer in config.target_layers
     targets, gamma, masking = (), 0.0, False
@@ -18,6 +18,8 @@ def eager_with_intervention(original, module, query, key, value, attention_mask,
     if config.is_noop or not targets or not heads or not (gamma or masking):
         return original(module, query, key, value, attention_mask,
                         scaling=scaling, dropout=dropout, **kwargs)
+    if context.phase == "text" and config.tl_weighting != "uniform" and tl_weights is None and not masking:
+        raise ValueError("Adaptive TL requires registry weights")
     if module.training or dropout:
         raise ValueError("Attention interventions are inference-only")
     if query.shape[0] != 1 or query.shape[2] != 1:
@@ -45,7 +47,13 @@ def eager_with_intervention(original, module, query, key, value, attention_mask,
     if masking:
         allowed = allowed & ~selected_entries
     else:
-        scores = scores + (selected_entries & allowed).to(scores.dtype) * gamma
+        bias = torch.full_like(scores, gamma)
+        if context.phase == "text" and tl_weights is not None:
+            if len(tl_weights) != len(targets):
+                raise ValueError("TL weight/key alignment mismatch")
+            bias[..., list(targets)] = torch.tensor(tl_weights, device=scores.device, dtype=scores.dtype) * gamma
+        scores = scores + (selected_entries & allowed).to(scores.dtype) * bias
+        eligible = eligible & (bias != 0)
     if not allowed.any(dim=-1).all():
         raise ValueError("Intervention would mask every valid key in a query/head")
     scores = scores.masked_fill(~allowed, float("-inf"))

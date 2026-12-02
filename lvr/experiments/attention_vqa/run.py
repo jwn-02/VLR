@@ -19,7 +19,9 @@ from .runtime import AttentionSession
 PRESETS = {"baseline": (0., 0.), "lv_boost": (1., 0.),
            "tl_boost": (0., 1.), "dual_boost": (1., 1.),
            "lv_suppression": (-1., 0.), "tl_suppression": (0., -1.),
-           "lv_masking": (0., 0.), "tl_masking": (0., 0.)}
+           "lv_masking": (0., 0.), "tl_masking": (0., 0.),
+           "path_tl_boost": (0., 1.), "path_dual_boost": (1., 1.),
+           "random_path_tl_boost": (0., 1.), "random_path_dual_boost": (1., 1.)}
 
 
 def indices(value):
@@ -57,12 +59,15 @@ def parse_args(argv=None):
     parser.add_argument("--target_heads", "--target-heads", type=indices)
     parser.add_argument("--output_dir", "--output-dir", required=True)
     parser.add_argument("--save_raw_attention", "--save-raw-attention", action="store_true")
+    parser.add_argument("--tl_weighting", choices=("uniform", "lv_weighted", "lv_weighted_normalized", "random_weighted"), default="uniform")
     parser.add_argument("--presets", nargs="+", choices=tuple(PRESETS))
     args = parser.parse_args(argv)
     if not 0 <= args.seed < 2**32 or args.lvr_steps < 0 or args.max_new_tokens <= 0:
         parser.error("seed must be uint32, lvr_steps >= 0 and max_new_tokens > 0")
     if not args.question.strip():
         parser.error("question must not be empty")
+    if args.presets and args.tl_weighting != "uniform":
+        parser.error("Preset weighting is fixed; omit --presets for custom weighting")
     if args.presets and (args.gamma_lv is not None or args.gamma_tl is not None or args.mask_lv or args.mask_tl):
         parser.error("Preset gamma/mask values are fixed; omit --presets for custom interventions")
     if args.presets and len(set(args.presets)) != len(args.presets):
@@ -78,10 +83,11 @@ def experiment_configs(args):
     selected = dict(target_layers=args.target_layers, target_heads=args.target_heads)
     if args.presets:
         return [(name, InterventionConfig(gamma_lv=PRESETS[name][0], gamma_tl=PRESETS[name][1],
+                                         tl_weighting=("random_weighted" if name.startswith("random_path") else "lv_weighted_normalized" if name.startswith("path_") else "uniform"),
                                          mask_lv=name == "lv_masking", mask_tl=name == "tl_masking", **selected))
                 for name in args.presets]
     config = InterventionConfig(gamma_lv=args.gamma_lv or 0., gamma_tl=args.gamma_tl or 0.,
-                                mask_lv=args.mask_lv, mask_tl=args.mask_tl, **selected)
+                                mask_lv=args.mask_lv, mask_tl=args.mask_tl, tl_weighting=getattr(args, "tl_weighting", "uniform"), **selected)
     return [("baseline" if config.is_noop else "custom", config)]
 
 
@@ -152,7 +158,7 @@ def run_experiments(loaded, inputs, args, *, prompt=None, logits_processor=None,
         try:
             with AttentionSession(model, current_inputs["input_ids"],
                                   attention_mask=current_inputs.get("attention_mask"),
-                                  config=config, collector=collector) as session:
+                                  config=config, collector=collector, seed=args.seed) as session:
                 sequences = model.generate(**current_inputs, generation_config=generation,
                     decoding_strategy="steps", lvr_steps=[args.lvr_steps], past_key_values=cache,
                     logits_processor=deepcopy(logits_processor))
@@ -188,6 +194,7 @@ def run_experiments(loaded, inputs, args, *, prompt=None, logits_processor=None,
                              "target_query_counts": sink.target_queries, "warnings": messages},
                   "attention_statistics": sink.summary(), "forward_counts": sink.forward_counts,
                   "attention_statistics_path": "attention_statistics.jsonl",
+                  "latent_lv_mass": session.lv_registry.masses,
                   "raw_attention_artifacts": sink.raw_paths, "intervention_counts": counts,
                   "inference_seconds": elapsed, "gpu_memory": memory,
                   "model": loaded.metadata, "experiment_configuration": {

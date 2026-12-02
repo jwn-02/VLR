@@ -178,3 +178,6 @@ The implemented `python -m experiments.attention_vqa.run` accepts local paths or
 HF model IDs. Use `--local_files_only` to forbid Hub downloads. Checkpoint access
 only occurs when the CLI/loader is explicitly called; imports and tests do not
 download assets. Add real checkpoint zero-bias comparison before benchmarks.
+
+See [Phase 5.5: LV-weighted TL intervention](PATH_INTERVENTION.md) for adaptive
+weighting, random permutation controls, presets, and Path Score output.

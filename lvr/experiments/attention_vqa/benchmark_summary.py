@@ -37,6 +37,7 @@ def metrics(samples, records):
         "mean_over_available_samples": mean([r["inference"]["attention_statistics"][path]["mean_mass"] for r in completed]),
         "samples_with_mass": sum(r["inference"]["attention_statistics"][path]["mean_mass"] is not None for r in completed)}
         for path in ("LV", "TL", "TV", "LL")}
+    output["mean_path_score"] = mean([r["inference"]["attention_statistics"].get("PathScore", {}).get("mean_mass") for r in completed])
     output["intervention_coverage"] = {}
     for path in ("LV", "TL"):
         applied = [r["inference"]["intervention_counts"][path]["queries"] for r in completed]

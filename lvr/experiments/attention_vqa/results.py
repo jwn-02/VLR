@@ -18,6 +18,7 @@ class ResultSink:
         self.raw = DirectorySink(self.directory / "attention") if save_raw else None
         self.raw_paths = []
         self.stats = {}
+        self.path_scores = []
         self.target_queries = {"LV": 0, "TL": 0}
         self.forward_counts = {"prefill": 0, "latent": 0, "text": 0}
 
@@ -37,6 +38,8 @@ class ResultSink:
                 serial["LL"] = {"target_count": prev["target_count"] + own["target_count"],
                                 "mass": (prev["mass"] + own["mass"]).tolist(),
                                 "layer_mass": prev["layer_mass"] + own["layer_mass"]}
+            if "TL" in serial and "path_score" in serial["TL"]:
+                self.path_scores.append(serial["TL"]["path_score"])
             step["layers"][layer_id] = serial
             for path, values in serial.items():
                 stat = self.stats.setdefault(path, {}).setdefault(layer_id,
@@ -66,6 +69,7 @@ class ResultSink:
                     if stat["target_present_steps"] else None}
             output[path] = {"layers": layers,
                             "mean_mass": sum(x["mean_mass"] for x in layers.values()) / len(layers) if layers else None}
+        output["PathScore"] = {"mean_mass": sum(self.path_scores) / len(self.path_scores) if self.path_scores else None}
         return output
 
 

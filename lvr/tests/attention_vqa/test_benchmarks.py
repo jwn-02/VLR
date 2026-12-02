@@ -245,13 +245,14 @@ def test_four_flip_outcomes_and_parsing_failure(tmp_path):
     assert stats["latent_active_samples"]["planned_samples"] == 0
 
 
-def test_benchmark_runner_real_attention_session(tmp_path, monkeypatch):
+@pytest.mark.parametrize("preset", ["tl_boost", "path_tl_boost", "random_path_dual_boost"])
+def test_benchmark_runner_real_attention_session(tmp_path, monkeypatch, preset):
     from transformers import LogitsProcessorList
     from test_runner import loaded_model
     from test_runtime import inputs, ForceTokens
     from experiments.attention_vqa import evaluate as module
     from experiments.attention_vqa.run import run_experiments
-    args = cli(tmp_path, extra=["--presets", "baseline", "tl_boost", "--num_samples", "1",
+    args = cli(tmp_path, extra=["--presets", "baseline", preset, "--num_samples", "1",
                                 "--lvr_steps", "2", "--max_new_tokens", "10"])
     loaded = loaded_model()
     monkeypatch.setattr(module, "prepare_inputs", lambda *a: (inputs(), "synthetic"))
@@ -260,7 +261,7 @@ def test_benchmark_runner_real_attention_session(tmp_path, monkeypatch):
     loader = Mock(return_value=loaded)
     summary = evaluate(args, loader=loader)
     loader.assert_called_once()
-    assert summary["experiments"]["tl_boost"]["all_samples"]["intervention_coverage"]["TL"]["applied_queries"] == 4
+    assert summary["experiments"][preset]["all_samples"]["intervention_coverage"]["TL"]["applied_queries"] == 4
     assert "forward" not in loaded.model.__dict__
 
 

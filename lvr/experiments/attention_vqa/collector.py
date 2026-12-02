@@ -54,6 +54,13 @@ class AttentionCollector:
                            "layer_mass": mass.mean().item()}
             if self.save_raw:
                 paths[path]["weights"] = sliced
+        if context.phase == "text" and hasattr(self, "lv_masses"):
+            positions = context.previous_latent_positions
+            lv = torch.tensor([self.lv_masses[p] for p in positions], device=weights.device, dtype=torch.float32)
+            tl = weights[0, :, 0, list(positions)].detach().float()
+            paths["TL"]["path_score_per_head"] = (tl * lv).sum(-1).cpu().tolist()
+            paths["TL"]["path_score"] = (tl * lv).sum(-1).mean().item()
+            paths["TL"]["per_key_mean_attention"] = tl.mean(0).cpu().tolist()
         self.pending["layers"][layer] = paths
 
     def finish(self, expected_layers):
@@ -70,6 +77,7 @@ class AttentionCollector:
         else:
             self.sink(record)
         self.pending = None
+        return record
 
     def abort(self):
         self.pending = None

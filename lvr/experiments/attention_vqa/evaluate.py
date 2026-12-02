@@ -32,6 +32,7 @@ def parse_args(argv=None):
     p.add_argument("--quantization", choices=("none", "4bit"), default="none")
     p.add_argument("--lvr_steps", type=int, default=8)
     p.add_argument("--max_new_tokens", type=int, default=512)
+    p.add_argument("--tl_weighting", choices=("uniform", "lv_weighted", "lv_weighted_normalized", "random_weighted"), default="uniform")
     p.add_argument("--presets", nargs="+", choices=tuple(PRESETS))
     p.add_argument("--gamma_lv", type=float)
     p.add_argument("--gamma_tl", type=float)
@@ -47,6 +48,8 @@ def parse_args(argv=None):
     args = p.parse_args(argv)
     if not 0 <= args.seed < 2**32 or args.lvr_steps < 0 or args.max_new_tokens <= 0:
         p.error("Invalid seed, lvr_steps or max_new_tokens")
+    if args.presets and args.tl_weighting != "uniform":
+        p.error("Preset weighting is fixed; omit --presets for custom weighting")
     if args.presets and (args.gamma_lv is not None or args.gamma_tl is not None or args.mask_lv or args.mask_tl):
         p.error("Use presets OR custom gamma/mask settings")
     if args.presets and len(set(args.presets)) != len(args.presets):

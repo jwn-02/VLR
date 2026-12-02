@@ -15,6 +15,7 @@ from .collector import AttentionCollector
 from .config import InterventionConfig
 from .intervention import eager_with_intervention
 from .positions import PositionTracker
+from .path_weights import LVMassRegistry
 
 
 _SESSION_LOCK = threading.Lock()
@@ -30,13 +31,15 @@ class AttentionSession:
     """
 
     def __init__(self, model, prompt_ids, *, attention_mask=None,
-                 config=None, collector=None):
+                 config=None, collector=None, seed=0):
         if transformers.__version__ != "4.54.0":
             raise RuntimeError("AttentionSession requires transformers==4.54.0")
         self.model = model
         self.config = config or InterventionConfig()
         self.collector = collector if collector is not None else AttentionCollector()
         self.tracker = PositionTracker(prompt_ids, model.config.image_token_id, attention_mask)
+        self.lv_registry = LVMassRegistry(seed)
+        self.collector.lv_masses = self.lv_registry.masses
         self.context = None
         self.failed = False
         self.used = False
@@ -108,11 +111,22 @@ class AttentionSession:
             self.context = self.tracker.begin(
                 bound.get("input_ids"), bound.get("cache_position"),
                 bound.get("lvr_mode_switch"), bound.get("last_position_hidden_state"))
+            self.tl_weights = self.lv_registry.weights(
+                self.context.previous_latent_positions, self.context.query_positions[0],
+                self.config.tl_weighting) if self.context.phase == "text" else None
             self.collector.begin(self.context)
+            if self.tl_weights is not None:
+                self.collector.pending["tl_key_bias"] = {
+                    p: self.config.gamma_tl * w for p, w in zip(
+                        self.context.previous_latent_positions, self.tl_weights)}
+                self.collector.pending["tl_masked"] = self.config.mask_tl
+                self.collector.pending["tl_bias_scope"] = "selected layers/heads; valid keys only; masking overrides bias"
             try:
                 output = inference_forward(model, *args, **kwargs)
                 self.collector.pending["intervention"] = asdict(self.config)
-                self.collector.finish(range(len(self.modules)))
+                record = self.collector.finish(range(len(self.modules)))
+                if self.context.phase == "latent":
+                    self.lv_registry.commit(self.context.query_positions[0], record["step_mass"]["LV"])
                 self.tracker.commit(self.context)
                 return output
             except BaseException:
@@ -129,8 +143,18 @@ class AttentionSession:
             output, weights = eager_with_intervention(
                 self.original_eager, module, query, key, value, attention_mask,
                 scaling, self.config, self.context, dropout=dropout,
-                on_applied=self.count_intervention, **kwargs)
+                on_applied=self.count_intervention, tl_weights=self.tl_weights, **kwargs)
             self.collector.capture(self.modules[id(module)], weights, self.context)
+            if self.context.phase == "text":
+                layer = self.modules[id(module)]
+                selected = self.config.target_layers is None or layer in self.config.target_layers
+                heads = list(range(query.shape[1])) if self.config.target_heads is None else list(self.config.target_heads)
+                details = self.collector.pending["layers"][layer]["TL"]
+                details["bias_heads"] = heads if selected else []
+                details["applied_key_bias"] = [
+                    (None if self.config.mask_tl else self.config.gamma_tl * w)
+                    if selected and heads else 0.0 for w in self.tl_weights]
+                details["masked_keys"] = bool(selected and heads and self.config.mask_tl)
             return output, weights
 
         self.grad_context = torch.inference_mode()

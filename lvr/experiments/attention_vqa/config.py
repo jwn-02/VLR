@@ -10,8 +10,12 @@ class InterventionConfig:
     target_heads: tuple[int, ...] | None = None
     mask_lv: bool = False
     mask_tl: bool = False
+    tl_weighting: str = "uniform"
 
     def __post_init__(self):
+        from .path_weights import MODES
+        if self.tl_weighting not in MODES:
+            raise ValueError("Unknown TL weighting mode")
         if not all(math.isfinite(x) for x in (self.gamma_lv, self.gamma_tl)):
             raise ValueError("Gamma must be finite; use mask_lv/mask_tl for masking")
         for name in ("target_layers", "target_heads"):
