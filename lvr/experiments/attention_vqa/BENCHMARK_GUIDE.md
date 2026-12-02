@@ -217,3 +217,6 @@ dataset image preprocessing, GPU numerical behavior, and 4-bit remain unverified
 
 See [Phase 5.5: LV-weighted TL intervention](PATH_INTERVENTION.md) for adaptive
 weighting, random permutation controls, presets, and Path Score output.
+
+GPU dataset preparation, stratified manifests, and T4 smoke/100-sample pilot commands:
+[Server preparation guide](SERVER_PREPARATION.md).

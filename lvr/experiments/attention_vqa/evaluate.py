@@ -23,6 +23,8 @@ def parse_args(argv=None):
     p.add_argument("--image_root", required=True)
     p.add_argument("--output_dir", required=True)
     p.add_argument("--num_samples", type=int)
+    p.add_argument("--manifest", help="Prepared manifest to validate and reuse")
+    p.add_argument("--sampling", choices=("random", "stratified"), default="random")
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--model", default="vincentleebang/LVR-7B")
     p.add_argument("--revision")
@@ -115,7 +117,12 @@ def success_record(sample, experiment, result, artifact_dir, attempt, manifest_i
 def evaluate(args, *, loader=load_model, infer=inference_one):
     root = Path(args.output_dir).expanduser().resolve()
     samples = load_samples(args.benchmark, args.annotations, args.image_root)
-    candidate = make_manifest(samples, args.benchmark, args.annotations, args.image_root, args.seed, args.num_samples)
+    candidate = make_manifest(samples, args.benchmark, args.annotations, args.image_root, args.seed, args.num_samples, getattr(args, "sampling", "random"))
+    if getattr(args, "manifest", None):
+        prepared = json.loads(Path(args.manifest).read_text())
+        if prepared != candidate:
+            raise ValueError("Prepared manifest mismatch: use identical dataset paths, seed, sampling and count")
+        candidate = prepared
     configs = experiment_configs(args)
     contract = {key: getattr(args, key) for key in ("model", "revision", "dtype", "quantization", "device",
                 "lvr_steps", "max_new_tokens", "save_raw_attention")}

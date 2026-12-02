@@ -1,0 +1,2 @@
+# Only needed for explicit OCRBench Google Drive download; not CPU tests/inference.
+gdown==5.2.0

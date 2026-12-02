@@ -212,3 +212,6 @@ dependency versions, model/config provenance and experiment settings.
 The CPU suite validates synthetic models and mock loader arguments; it does not
 establish real LVR-7B checkpoint compatibility, real-image processor execution,
 GPU numerical equivalence, CUDA memory behavior, or bitsandbytes kernel support.
+
+GPU dataset preparation, stratified manifests, and T4 smoke/100-sample pilot commands:
+[Server preparation guide](SERVER_PREPARATION.md).
