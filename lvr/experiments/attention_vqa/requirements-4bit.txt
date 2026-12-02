@@ -1,0 +1,2 @@
+# Optional, in addition to requirements-gpu.txt. Real GPU execution is unverified.
+bitsandbytes==0.45.5

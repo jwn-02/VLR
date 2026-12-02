@@ -1,0 +1,5 @@
+# Install CPU PyTorch separately using https://download.pytorch.org/whl/cpu.
+# Python 3.11; deliberately independent of the repository's training environment.
+torch==2.6.0
+transformers==4.54.0
+pytest==8.3.5
