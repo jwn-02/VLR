@@ -184,3 +184,5 @@ weighting, random permutation controls, presets, and Path Score output.
 
 GPU dataset preparation, stratified manifests, and T4 smoke/100-sample pilot commands:
 [Server preparation guide](SERVER_PREPARATION.md).
+
+Colab T4: [Notebook](../../notebooks/colab_attention_vqa.ipynb) clones this repository and invokes the existing CLIs. Configure the repository URL and Drive paths before running.

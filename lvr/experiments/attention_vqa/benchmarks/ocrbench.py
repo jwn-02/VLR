@@ -26,7 +26,13 @@ def load_ocrbench(annotations, image_root):
                         "answers": answers, "dataset_name": row["dataset_name"],
                         "category": row["type"], "pair_id": None})
     if len({s["sample_id"] for s in samples}) != len(samples):
-        raise ValueError("Duplicate OCRBench sample IDs")
+        # Source IDs may be local to constituent datasets, not globally unique.
+        # Use row identity for the whole annotation in this case so source IDs
+        # cannot collide with generated IDs. Keep every question and its source ID.
+        for index, (sample, row) in enumerate(zip(samples, rows)):
+            sample["source_id"] = row.get("id")
+            sample["source_row_index"] = index
+            sample["sample_id"] = f"ocrbench-row-{index:06d}"
     return samples
 
 

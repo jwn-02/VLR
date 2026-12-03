@@ -22,6 +22,10 @@ class ResultSink:
         self.target_queries = {"LV": 0, "TL": 0}
         self.forward_counts = {"prefill": 0, "latent": 0, "text": 0}
 
+    def numerical_error(self, diagnostic):
+        # Persist finite metadata only; never label invalid attention as a result.
+        write_json(self.directory / "numerical_error.json", diagnostic)
+
     def __call__(self, record):
         if self.raw:
             self.raw(record)

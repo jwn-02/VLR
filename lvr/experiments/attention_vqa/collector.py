@@ -49,6 +49,23 @@ class AttentionCollector:
             selected = weights[0].index_select(-1, indices).detach()
             sliced = selected.to(device="cpu", copy=True) if self.save_raw else None
             mass = (sliced if self.save_raw else selected).float().sum(dim=-1).cpu()
+            if not torch.isfinite(mass).all():
+                diagnostic = {
+                    "error": "nonfinite_attention_mass", "step": context.step,
+                    "phase": context.phase, "query_positions": list(context.query_positions),
+                    "layer": layer, "path": path, "key_positions": list(positions),
+                    "attention_dtype": str(weights.dtype),
+                    "attention_shape": list(weights.shape),
+                    "nonfinite_head_query_indices": (~torch.isfinite(mass)).nonzero().tolist(),
+                }
+                reporter = getattr(self.sink, "numerical_error", None)
+                if reporter is not None:
+                    reporter(diagnostic)
+                raise FloatingPointError(
+                    f"Non-finite attention mass: step={context.step}, phase={context.phase}, "
+                    f"query={context.query_positions}, layer={layer}, path={path}, "
+                    f"head/query={diagnostic['nonfinite_head_query_indices']}; "
+                    "do not replace NaN/Inf with zero or enable allow_nan")
             paths[path] = {"key_positions": positions, "target_count": len(positions),
                            "mass": mass,
                            "layer_mass": mass.mean().item()}

@@ -160,6 +160,7 @@ def run_experiments(loaded, inputs, args, *, prompt=None, logits_processor=None,
                                   attention_mask=current_inputs.get("attention_mask"),
                                   config=config, collector=collector, seed=args.seed) as session:
                 sequences = model.generate(**current_inputs, generation_config=generation,
+                    use_model_defaults=False, do_sample=False,
                     decoding_strategy="steps", lvr_steps=[args.lvr_steps], past_key_values=cache,
                     logits_processor=deepcopy(logits_processor))
         finally:

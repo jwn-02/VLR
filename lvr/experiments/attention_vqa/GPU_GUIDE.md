@@ -215,3 +215,16 @@ GPU numerical equivalence, CUDA memory behavior, or bitsandbytes kernel support.
 
 GPU dataset preparation, stratified manifests, and T4 smoke/100-sample pilot commands:
 [Server preparation guide](SERVER_PREPARATION.md).
+
+### Non-finite attention diagnostics
+
+`Out of range float values are not JSON compliant` in attention statistics means
+NaN/Inf reached the recorded statistics, not a checkpoint download failure.
+The collector now stops at the first observed non-finite path mass and writes
+`numerical_error.json` beside the sample result with query position, phase,
+layer, head indices and attention dtype. This locates the observation, not
+necessarily the operation that originally introduced the non-finite value.
+Do not replace invalid attention with zero or enable JSON `allow_nan` to continue
+an experiment. FP16/4-bit numerical behavior needs a real-device diagnosis.
+The runner passes `use_model_defaults=False, do_sample=False` explicitly to
+prevent checkpoint sampling defaults overriding the greedy evaluation contract.

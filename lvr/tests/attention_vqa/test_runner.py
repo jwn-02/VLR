@@ -290,3 +290,22 @@ def test_main_loads_model_only_once(monkeypatch, tmp_path):
           "--presets", "baseline", "lv_boost", "tl_boost", "dual_boost"])
     loader.assert_called_once()
     assert execute.call_args.args[2].presets == ["baseline", "lv_boost", "tl_boost", "dual_boost"]
+
+
+def test_runner_explicit_greedy_overrides_checkpoint_sampling(tmp_path, monkeypatch):
+    loaded = loaded_model()
+    loaded.model.generation_config.do_sample = True
+    original = loaded.model.generate
+    observed = []
+    def generate_spy(*args, **kwargs):
+        assert kwargs['do_sample'] is False
+        assert kwargs['use_model_defaults'] is False
+        prepared, _ = loaded.model._prepare_generation_config(
+            kwargs['generation_config'], use_model_defaults=kwargs['use_model_defaults'],
+            do_sample=kwargs['do_sample'])
+        observed.append(prepared.do_sample)
+        return original(*args, **kwargs)
+    monkeypatch.setattr(loaded.model, 'generate', generate_spy)
+    run_experiments(loaded, inputs(), args_for(tmp_path),
+                    logits_processor=LogitsProcessorList([ForceTokens()]))
+    assert observed == [False]

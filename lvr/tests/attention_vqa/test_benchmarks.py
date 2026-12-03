@@ -279,3 +279,18 @@ def test_malformed_official_annotations_rejected(tmp_path):
         writer.writerows([row for row in rows if row["Index"] != "1"])
     with pytest.raises(ValueError, match="Incomplete"):
         load_samples("mmvp", path, tmp_path)
+
+
+@pytest.mark.parametrize('ids', [[0, 0, 1, 1], [None, None, 'ocrbench-row-000000', 'x']])
+def test_ocrbench_duplicate_source_ids_preserved(tmp_path, ids):
+    path = ocr_fixture(tmp_path)
+    rows = json.loads(path.read_text())
+    for row, source_id in zip(rows, ids):
+        row['id'] = source_id
+    path.write_text(json.dumps(rows))
+    samples = load_samples('ocrbench', path, tmp_path)
+    assert len(samples) == len(rows)
+    assert [s['sample_id'] for s in samples] == [f'ocrbench-row-{i:06d}' for i in range(len(rows))]
+    assert [s['source_id'] for s in samples] == ids
+    assert [s['source_row_index'] for s in samples] == list(range(len(rows)))
+    assert samples == load_samples('ocrbench', path, tmp_path)

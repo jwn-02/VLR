@@ -174,3 +174,22 @@ def test_invalid_selections():
         InterventionConfig(target_heads=(-1,))
     with pytest.raises(ValueError):
         InterventionConfig(target_heads=(4,)).validate_dimensions(2, 4)
+
+
+@pytest.mark.parametrize('bad', [float('nan'), float('inf'), -float('inf')])
+@pytest.mark.parametrize('raw', [False, True])
+def test_nonfinite_attention_has_location_and_diagnostic(tmp_path, bad, raw):
+    import json
+    from experiments.attention_vqa.results import ResultSink
+    collector = AttentionCollector(sink=ResultSink(tmp_path), save_raw=raw)
+    ctx = context()
+    collector.begin(ctx)
+    weights = torch.full((1, 4, 1, 4), .25)
+    weights[0, 2, 0, 0] = bad
+    with pytest.raises(FloatingPointError, match='layer=0, path=LV'):
+        collector.capture(0, weights, ctx)
+    diagnostic = json.loads((tmp_path / 'numerical_error.json').read_text())
+    assert diagnostic['nonfinite_head_query_indices'] == [[2, 0]]
+    assert diagnostic['query_positions'] == [3]
+    assert diagnostic['phase'] == 'latent'
+    assert not (tmp_path / 'attention_statistics.jsonl').exists()
