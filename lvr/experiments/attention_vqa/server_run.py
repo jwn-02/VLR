@@ -20,6 +20,7 @@ def main(argv=None):
     parser.add_argument('--output_dir', required=True)
     parser.add_argument('--model', default='vincentleebang/LVR-7B')
     parser.add_argument('--revision')
+    parser.add_argument('--attention_compute_dtype', choices=['native', 'fp32'], default='fp32')
     parser.add_argument('--seed', type=int, default=42)
     parser.add_argument('--presets', nargs='+', choices=PRESETS, default=list(PRESETS))
     parser.add_argument('--resume', action='store_true')
@@ -41,6 +42,7 @@ def main(argv=None):
     command = [sys.executable, '-m', 'experiments.attention_vqa.evaluate', *common,
                '--manifest', str(manifest), '--output_dir', str(output), '--model', args.model,
                '--device', 'cuda:0', '--dtype', 'fp16', '--quantization', '4bit',
+               '--attention_compute_dtype', args.attention_compute_dtype,
                '--lvr_steps', '2' if args.stage == 'smoke' else '8',
                '--max_new_tokens', '128' if args.stage == 'smoke' else '512',
                '--presets', *args.presets]

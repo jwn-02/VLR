@@ -228,3 +228,40 @@ Do not replace invalid attention with zero or enable JSON `allow_nan` to continu
 an experiment. FP16/4-bit numerical behavior needs a real-device diagnosis.
 The runner passes `use_model_defaults=False, do_sample=False` explicitly to
 prevent checkpoint sampling defaults overriding the greedy evaluation contract.
+
+### T4 FP16 eager-attention overflow mitigation
+
+For FP16/4-bit smoke or benchmark inference, add:
+
+```bash
+--dtype fp16 --quantization 4bit --attention_compute_dtype fp32
+```
+
+This opt-in setting promotes decoder Q/K/V **temporarily**, after RoPE/cache update,
+for eager QK, softmax and attention/value multiplication. Output is cast back to
+hidden-state dtype; weights, projections and stored KV cache retain their original
+precision. All decoder layers/heads, including prefill and zero-bias baseline, use
+the same arithmetic. Vision encoder attention is unchanged. Path slices/statistics
+use FP32 weights in this mode. Hard causal/padding masks remain masked after casting.
+No sharpening, clamping or replacement of NaN values is performed.
+
+The plain CLI default `native` preserves the previous upstream zero-bias path.
+The Colab Configuration and T4 launcher default to `fp32` attention arithmetic.
+This is a numerical policy change: compare all conditions using the SAME setting;
+do not mix native and FP32 results or resume an older native run as FP32. The
+intervention configuration records the policy and resume rejects mismatches.
+The notebook includes the policy in result-directory identity.
+
+Q/K/V finiteness is checked even during prefill. Invalid inputs are reported as
+`query_after_rope`, `key_after_cache`, or `value_after_cache` in `numerical_error.json`;
+FP32 attention cannot repair already-invalid projection/RoPE/cache values. Finite
+inputs that fail later report `attention_weights_fp32`, `attention_output_fp32`, or
+`attention_output_cast`. These checks synchronize the GPU and FP32 temporary
+attention increases memory/time; T4 memory fit and full LVR-7B behavior remain
+unverified locally. CPU tests reproduce finite-FP16-input QK overflow and confirm
+that the FP32 path avoids it, preserving masks, GQA and intervention semantics.
+
+After pushing the changes, use a new notebook `EXPERIMENT_TAG` to select the new
+commit, rerun the clone cell, and ensure `ATTENTION_COMPUTE_DTYPE = "fp32"` is set
+in Configuration and passed by the Smoke cell. Updating only the repository does
+not update code cells in an already-open Colab notebook. Retain existing model/data.

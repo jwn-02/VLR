@@ -153,3 +153,9 @@ Smoke에서 latent 진입, TL coverage, 첫 answer 예측 시점, 길이 제한 
 확인한 뒤 pilot을 실행하세요. 100개 pilot은 사전 실험이며 전체 공식 점수가 아닙니다.
 MMVP 로컬 선택지 scorer는 공식 의미 판정과 다릅니다. 외부 yes/no 판정 사용법은
 [BENCHMARK_GUIDE.md](BENCHMARK_GUIDE.md)를 참고하세요.
+
+T4 launcher는 decoder eager 연산의 FP16 overflow 완화를 위해
+`--attention_compute_dtype fp32`를 기본 사용합니다. 모델 NF4/FP16과 저장된 KV dtype은
+유지합니다. 기존 native 결과와 별도 output 디렉터리를 사용하세요. 원래 연산을
+재현하려면 `--attention_compute_dtype native`를 지정합니다. 상세 동작과 진단은
+[GPU guide](GPU_GUIDE.md#t4-fp16-eager-attention-overflow-mitigation)를 참고하세요.

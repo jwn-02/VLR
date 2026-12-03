@@ -47,6 +47,7 @@ def parse_args(argv=None):
     parser.add_argument("--lvr_steps", "--lvr-steps", type=int, default=8)
     parser.add_argument("--max_new_tokens", "--max-new-tokens", type=int, default=512)
     parser.add_argument("--dtype", choices=("bf16", "fp16", "fp32"), default="bf16")
+    parser.add_argument("--attention_compute_dtype", choices=("native", "fp32"), default="native")
     parser.add_argument("--quantization", choices=("none", "4bit"), default="none")
     parser.add_argument("--device", default="cuda:0")
     parser.add_argument("--revision")
@@ -80,7 +81,8 @@ def parse_args(argv=None):
 
 
 def experiment_configs(args):
-    selected = dict(target_layers=args.target_layers, target_heads=args.target_heads)
+    selected = dict(target_layers=args.target_layers, target_heads=args.target_heads,
+                    attention_compute_dtype=getattr(args, "attention_compute_dtype", "native"))
     if args.presets:
         return [(name, InterventionConfig(gamma_lv=PRESETS[name][0], gamma_tl=PRESETS[name][1],
                                          tl_weighting=("random_weighted" if name.startswith("random_path") else "lv_weighted_normalized" if name.startswith("path_") else "uniform"),

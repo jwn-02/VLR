@@ -41,6 +41,7 @@ def test_notebook_evaluation_arguments_match_cli(tmp_path, benchmark, count, exp
     assert args.num_samples == expected
     assert args.dtype == 'fp16' and args.quantization == '4bit'
     assert len(args.presets) == 12
+    assert args.attention_compute_dtype == 'fp32'
     assert args.local_files_only and args.manifest == str(spec['manifest'])
     assert calls[0][0] == 'prepare_benchmark'
     assert not args.resume
@@ -66,6 +67,7 @@ def test_notebook_smoke_arguments_match_cli(tmp_path):
         assert module == 'run'
         args = parse_run(list(map(str, arguments)))
         assert args.dtype == 'fp16' and args.quantization == '4bit' and args.local_files_only
+        assert args.attention_compute_dtype == 'fp32'
         calls.append(args)
         for preset in args.presets:
             directory = Path(args.output_dir) / preset

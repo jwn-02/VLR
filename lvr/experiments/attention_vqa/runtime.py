@@ -14,6 +14,7 @@ from transformers.models.qwen2_5_vl import modeling_qwen2_5_vl as hf
 from .collector import AttentionCollector
 from .config import InterventionConfig
 from .intervention import eager_with_intervention
+from .numerics import eager_fp32_with_intervention, AttentionNumericalError
 from .positions import PositionTracker
 from .path_weights import LVMassRegistry
 
@@ -140,10 +141,18 @@ class AttentionSession:
             if id(module) not in self.modules or self.context is None:
                 return self.original_eager(module, query, key, value, attention_mask,
                                            scaling=scaling, dropout=dropout, **kwargs)
-            output, weights = eager_with_intervention(
-                self.original_eager, module, query, key, value, attention_mask,
-                scaling, self.config, self.context, dropout=dropout,
-                on_applied=self.count_intervention, tl_weights=self.tl_weights, **kwargs)
+            compute = (eager_fp32_with_intervention if self.config.attention_compute_dtype == "fp32"
+                       else eager_with_intervention)
+            try:
+                output, weights = compute(
+                    self.original_eager, module, query, key, value, attention_mask,
+                    scaling, self.config, self.context, dropout=dropout,
+                    on_applied=self.count_intervention, tl_weights=self.tl_weights, **kwargs)
+            except AttentionNumericalError as exc:
+                reporter = getattr(self.collector.sink, "numerical_error", None)
+                if reporter is not None:
+                    reporter(exc.diagnostic)
+                raise
             self.collector.capture(self.modules[id(module)], weights, self.context)
             if self.context.phase == "text":
                 layer = self.modules[id(module)]

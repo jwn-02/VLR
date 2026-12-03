@@ -31,6 +31,7 @@ def parse_args(argv=None):
     p.add_argument("--local_files_only", action="store_true")
     p.add_argument("--dtype", choices=("bf16", "fp16", "fp32"), default="bf16")
     p.add_argument("--device", default="cuda:0")
+    p.add_argument("--attention_compute_dtype", choices=("native", "fp32"), default="native")
     p.add_argument("--quantization", choices=("none", "4bit"), default="none")
     p.add_argument("--lvr_steps", type=int, default=8)
     p.add_argument("--max_new_tokens", type=int, default=512)

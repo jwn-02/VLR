@@ -11,8 +11,11 @@ class InterventionConfig:
     mask_lv: bool = False
     mask_tl: bool = False
     tl_weighting: str = "uniform"
+    attention_compute_dtype: str = "native"
 
     def __post_init__(self):
+        if self.attention_compute_dtype not in ("native", "fp32"):
+            raise ValueError("attention_compute_dtype must be native or fp32")
         from .path_weights import MODES
         if self.tl_weighting not in MODES:
             raise ValueError("Unknown TL weighting mode")
